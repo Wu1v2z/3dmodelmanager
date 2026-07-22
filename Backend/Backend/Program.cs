@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,12 +69,21 @@ app.MapPost("/api/files/print/{name}", (string name) =>
     return Results.Ok(new { message = $"Файл '{name}' успішно відправлено на 3D-принтер!" });
 });
 
+// Навчаємо сервер розпізнавати формати 3D-моделей
+var provider = new FileExtensionContentTypeProvider();
+provider.Mappings[".glb"] = "model/gltf-binary";
+provider.Mappings[".gltf"] = "model/gltf+json";
+
 // Налаштування для роздачі файлів моделей у браузер
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(uploadPath),
-    RequestPath = "/models"
+    RequestPath = "/models",
+    ContentTypeProvider = provider, // Вказуємо серверу використовувати наші нові типи файлів
+    OnPrepareResponse = ctx =>
+    {
+        // Дозволяємо React-додатку завантажувати ці файли (CORS)
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+    }
 });
-
-// Запускаємо сервер на фіксованому порту
-app.Run("http://localhost:5000");
